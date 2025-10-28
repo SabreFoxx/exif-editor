@@ -1,0 +1,3 @@
+[build]
+# Set the default target for 'cargo build' and 'rust-analyzer'
+target = "wasm32-unknown-unknown"

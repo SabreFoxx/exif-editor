@@ -5,6 +5,8 @@
 /tmp
 /out-tsc
 /bazel-out
+/wasm/target
+/public/pkg
 
 # Node
 /node_modules
