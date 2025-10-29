@@ -15,6 +15,7 @@ declare class WasmApp {
 
 interface Window {
   attachedWasmApp: {
+    wasmModule: WebAssembly.Module,
     WasmApp: typeof WasmApp,
     Digigraph: typeof Digigraph
   }

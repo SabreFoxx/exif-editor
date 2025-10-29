@@ -1,6 +1,9 @@
 import { RouterOutlet } from '@angular/router';
-import { AttachedApp } from '../services/attached-app';
-import { AfterViewInit, Component, DOCUMENT, Inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { AttachedApp } from '@src/services/attached-app';
+import { Component, DOCUMENT, Inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ThreadPool } from '@src/services/thread-pool';
+import { filter, take, tap } from 'rxjs';
+import { Transfer } from 'threads';
 
 @Component({
   selector: 'app-root',
@@ -8,68 +11,133 @@ import { AfterViewInit, Component, DOCUMENT, Inject, OnDestroy, OnInit, signal }
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
-export class App implements OnInit, AfterViewInit, OnDestroy {
+export class App implements OnInit, OnDestroy {
   protected readonly title = signal('exif-editor');
   private pixelsPerPoint: number;
-  private wasmApp!: WasmApp;
-  private canvas!: HTMLCanvasElement;
-  private worker: Worker;
-  private latestDrawData: Uint8Array | null = null;
+  private isAnimating = true;
+
+  ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
+  private classicWorker!: Worker;
+  private wasmAppForClassicWorker!: WasmApp;
+  private classicWorkerCanvas!: HTMLCanvasElement;
+  private classicWorkerLatestDrawData: Uint8Array | null = null;
+  ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
+
+  ////////////// FOR THREADPOOL WORKER ////////////////////////////////////////////
+  private wasmAppForThreadpoolWorker!: WasmApp;
+  private threadpoolWorkerCanvas!: HTMLCanvasElement;
+  private threadpoolWorkerLatestDrawData: Uint8Array | null = null;
+  private subscription!: any;
+  ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
 
   constructor(
-    private attachedAppService: AttachedApp,
-    @Inject(DOCUMENT) private document: Document) {
-    this.pixelsPerPoint = window.devicePixelRatio;
-    this.worker = new Worker(new URL('./app.worker', import.meta.url));
+    private attachedApp: AttachedApp,
+    private pool: ThreadPool,
+    @Inject(DOCUMENT) private document: Document
+  ) {
+    const window = document.defaultView!;
+    this.pixelsPerPoint = window.devicePixelRatio!;
   }
 
   ngOnInit(): void {
-    this.worker.onmessage = ({ data }) => {
+    ////////////// FOR CLASSIC WORKER /////////////////////////////////////////////
+    this.classicWorker = new Worker(new URL('../workers/classic.worker', import.meta.url));
+
+    this.attachedApp.attachedApp$
+      .pipe(
+        filter(apps => apps != null),
+        take(1),
+        tap(apps => this.classicWorker.postMessage({ command: 'receive_compiled_wasm', content: apps.wasmModule }))
+      ).subscribe();
+
+    this.classicWorker.onmessage = ({ data }) => {
       const { command, content } = data;
       switch (command) {
-        case 'ready':
-          this.attachedAppService.attachedApp$.subscribe({
-            next: apps => {
-              if (apps != null) {
-                this.wasmApp = new apps.WasmApp('the_canvas');
-                this.canvas = this.document.getElementById('the_canvas') as HTMLCanvasElement;
-                this.latestDrawData = content;
-                this.render();
-              }
-            }
-          })
-          break
         case 'computed':
-          this.latestDrawData = content;
+          this.classicWorkerLatestDrawData = content;
+          break
+        case 'ready':
+          this.attachedApp.attachedApp$
+            .pipe(
+              filter(apps => apps != null),
+              take(1),
+              tap(apps => {
+                this.wasmAppForClassicWorker = new apps.WasmApp('classic_worker_canvas');
+                this.classicWorkerCanvas = this.document.getElementById('classic_worker_canvas') as any;
+                this.classicWorkerLatestDrawData = content;
+                this.renderWithClassicWorker();
+              })).subscribe();
       }
     }
+    ///////////////////////////////////////////////////////////////////////////////
+
+    ////////////// FOR THREADPOOL WORKER //////////////////////////////////////////
+    this.attachedApp.attachedApp$
+      .pipe(
+        filter(apps => apps != null),
+        take(1),
+        tap(apps => {
+          this.pool.queue(async worker => {
+            await worker.receiveCompiledWasm(Transfer(apps.wasmModule))
+            this.wasmAppForThreadpoolWorker = new apps.WasmApp('threadpool_worker_canvas');
+            this.threadpoolWorkerCanvas = this.document.getElementById('threadpool_worker_canvas') as any;
+            this.subscription = worker.triangles()
+              .subscribe((data: Uint8Array) => this.threadpoolWorkerLatestDrawData = data);
+            await worker.triangles(); // ensure it's ready before render
+            this.renderWithThreadpoolWorker();
+          })
+        })
+      ).subscribe();
+    ///////////////////////////////////////////////////////////////////////////////
   }
 
-  ngAfterViewInit(): void { }
-
-  render(): void {
+  ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
+  renderWithClassicWorker(): void {
     let lastTime = 0;
-
     const renderLoop = (currentTime: number) => {
-      const canvasWidth = this.canvas.width;
-      const canvasHeight = this.canvas.height;
+      const [canvasWidth, canvasHeight] = [
+        this.classicWorkerCanvas.width,
+        this.classicWorkerCanvas.height
+      ];
       const currentTimeInSeconds = currentTime * 0.001;
       const dt = currentTimeInSeconds - (lastTime * 0.001) || (1 / 60);
       lastTime = currentTime;
-      this.worker.postMessage({
+      this.classicWorker.postMessage({
         command: 'compute',
         content: { canvasWidth, canvasHeight, dt, pixelsPerPoint: this.pixelsPerPoint }
       });
-
-      this.wasmApp.draw(this.latestDrawData?.buffer as ArrayBuffer);
+      this.wasmAppForClassicWorker.draw(this.classicWorkerLatestDrawData?.buffer as ArrayBuffer);
       requestAnimationFrame(renderLoop);
     };
-
-    requestAnimationFrame(renderLoop);
+    if (this.isAnimating) requestAnimationFrame(renderLoop);
   }
+  /////////////////////////////////////////////////////////////////////////////////
+
+
+  ////////////// FOR THREADPOOL WORKER ////////////////////////////////////////////
+  renderWithThreadpoolWorker(): void {
+    let lastTime = 0;
+    const renderLoop = (currentTime: number) => {
+      const [canvasWidth, canvasHeight] = [
+        this.threadpoolWorkerCanvas.width,
+        this.threadpoolWorkerCanvas.height
+      ];
+      const currentTimeInSeconds = currentTime * 0.001;
+      const dt = currentTimeInSeconds - (lastTime * 0.001) || (1 / 60);
+      lastTime = currentTime;
+      this.pool.queue(worker => worker.compute(canvasWidth, canvasHeight, dt, this.pixelsPerPoint))
+      this.wasmAppForThreadpoolWorker.draw(this.threadpoolWorkerLatestDrawData?.buffer as ArrayBuffer);
+      requestAnimationFrame(renderLoop);
+    };
+    if (this.isAnimating) requestAnimationFrame(renderLoop);
+  }
+  /////////////////////////////////////////////////////////////////////////////////
 
   ngOnDestroy(): void {
-    // @TODO stop renderer and worker
+    this.pool.queue(worker => worker.clearComputeStream());
+    this.classicWorker.terminate();
+    this.isAnimating = false;
+    this.subscription?.unsubscribe();
   }
 }
 
