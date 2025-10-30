@@ -18,13 +18,14 @@ const hasRequiredFeatures = (() => {
     if (cachedResult !== null) return cachedResult;
     const hasWorker = (typeof window.Worker === 'function');
     const hasWasm = (typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function');
+    const hasProxySupport = ('Proxy' in window); // for comlink
     let hasWebGL2 = false;
     try {
       hasWebGL2 = !!(document.createElement('canvas').getContext('webgl2'));
     } catch (e) {
       hasWebGL2 = false;
     }
-    cachedResult = hasWorker && hasWasm && hasWebGL2;
+    cachedResult = hasWorker && hasWasm && hasProxySupport && hasWebGL2;
     return cachedResult;
   };
 })();
