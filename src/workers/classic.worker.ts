@@ -3,6 +3,8 @@
 import init, { Digigraph } from '/pkg/egui_webgl.js';
 let digigraph: Digigraph;
 
+(() => console.log('aaaaaaaaaaaaaaa'))();
+
 addEventListener('message', async ({ data }) => {
   const { command, content } = data;
   switch (command) {

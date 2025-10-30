@@ -3,7 +3,7 @@ import { AttachedApp } from '@src/services/attached-app';
 import { Component, DOCUMENT, Inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ThreadPool } from '@src/services/thread-pool';
 import { filter, take, tap } from 'rxjs';
-import { Transfer } from 'threads';
+import workerpool, { Pool, Proxy } from 'workerpool';
 
 @Component({
   selector: 'app-root',
@@ -26,13 +26,13 @@ export class App implements OnInit, OnDestroy {
   ////////////// FOR THREADPOOL WORKER ////////////////////////////////////////////
   private wasmAppForThreadpoolWorker!: WasmApp;
   private threadpoolWorkerCanvas!: HTMLCanvasElement;
-  private threadpoolWorkerLatestDrawData: Uint8Array | null = null;
-  private subscription!: any;
-  ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
+  // private threadpoolWorkerLatestDrawData: Uint8Array | null = null;
+  private threadpoolWorkerLatestDrawData: any = null;
+  ////////////////////////////////////////////////////////////////////////////////
 
   constructor(
     private attachedApp: AttachedApp,
-    private pool: ThreadPool,
+    private poolService: ThreadPool,
     @Inject(DOCUMENT) private document: Document
   ) {
     const window = document.defaultView!;
@@ -41,7 +41,18 @@ export class App implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     ////////////// FOR CLASSIC WORKER /////////////////////////////////////////////
-    this.classicWorker = new Worker(new URL('../workers/classic.worker', import.meta.url));
+    // this.classicWorker = new Worker(new URL('../workers/classic.worker', import.meta.url));
+    const workerPath = new URL('../workers/classic.worker', import.meta.url);
+    const pool = workerpool.pool(
+      workerPath.href as any,
+      {
+        minWorkers: 'max', // Pre-spawn all workers for immediate availability.
+        maxWorkers: Math.max(1, 4),
+        workerType: 'web',
+        workerOpts: { type: 'module' }
+      }
+    );
+    console.log(pool)
 
     this.attachedApp.attachedApp$
       .pipe(
@@ -76,16 +87,17 @@ export class App implements OnInit, OnDestroy {
       .pipe(
         filter(apps => apps != null),
         take(1),
-        tap(apps => {
-          this.pool.queue(async worker => {
-            await worker.receiveCompiledWasm(Transfer(apps.wasmModule))
-            this.wasmAppForThreadpoolWorker = new apps.WasmApp('threadpool_worker_canvas');
-            this.threadpoolWorkerCanvas = this.document.getElementById('threadpool_worker_canvas') as any;
-            this.subscription = worker.triangles()
-              .subscribe((data: Uint8Array) => this.threadpoolWorkerLatestDrawData = data);
-            await worker.triangles(); // ensure it's ready before render
-            this.renderWithThreadpoolWorker();
-          })
+        tap(async apps => {
+          // First, ensure the entire worker pool is initialized with the WASM module.
+          // We await this promise to guarantee no computation happens before setup is complete.
+          await this.poolService.initialize(apps.wasmModule);
+
+          // Initialize the main-thread part of the WASM application.
+          this.wasmAppForThreadpoolWorker = new apps.WasmApp('threadpool_worker_canvas');
+          this.threadpoolWorkerCanvas = this.document.getElementById('threadpool_worker_canvas') as HTMLCanvasElement;
+
+          // Start the render loop.
+          this.renderWithThreadpoolWorker();
         })
       ).subscribe();
     ///////////////////////////////////////////////////////////////////////////////
@@ -117,7 +129,10 @@ export class App implements OnInit, OnDestroy {
   ////////////// FOR THREADPOOL WORKER ////////////////////////////////////////////
   renderWithThreadpoolWorker(): void {
     let lastTime = 0;
-    const renderLoop = (currentTime: number) => {
+    const renderLoop = async (currentTime: number) => {
+      if (!this.isAnimating) {
+        return;
+      }
       const [canvasWidth, canvasHeight] = [
         this.threadpoolWorkerCanvas.width,
         this.threadpoolWorkerCanvas.height
@@ -125,19 +140,40 @@ export class App implements OnInit, OnDestroy {
       const currentTimeInSeconds = currentTime * 0.001;
       const dt = currentTimeInSeconds - (lastTime * 0.001) || (1 / 60);
       lastTime = currentTime;
-      this.pool.queue(worker => worker.compute(canvasWidth, canvasHeight, dt, this.pixelsPerPoint))
-      this.wasmAppForThreadpoolWorker.draw(this.threadpoolWorkerLatestDrawData?.buffer as ArrayBuffer);
+
+      try {
+        // Use the service's proxy to call the 'compute' function on an available worker.
+        // This returns a promise that resolves with the computed data.
+        // The `await` ensures we get the data before attempting to update our state.
+        const workerProxy = await this.poolService.workerProxy;
+        const data = await workerProxy.compute(
+          canvasWidth,
+          canvasHeight,
+          dt,
+          this.pixelsPerPoint
+        );
+        this.threadpoolWorkerLatestDrawData = data;
+      } catch (error) {
+        console.error('Error during worker computation:', error);
+      }
+      // Draw the latest available data to the canvas.
+      // This happens on the main thread and should be fast.
+      if (this.threadpoolWorkerLatestDrawData) {
+        this.wasmAppForThreadpoolWorker.draw(this.threadpoolWorkerLatestDrawData.buffer as ArrayBuffer);
+      }
+      // Request the next frame.
       requestAnimationFrame(renderLoop);
     };
-    if (this.isAnimating) requestAnimationFrame(renderLoop);
+    // Kick off the loop.
+    requestAnimationFrame(renderLoop);
   }
   /////////////////////////////////////////////////////////////////////////////////
 
   ngOnDestroy(): void {
-    this.pool.queue(worker => worker.clearComputeStream());
-    this.classicWorker.terminate();
+    // Set the flag to false to stop the animation loop.
     this.isAnimating = false;
-    this.subscription?.unsubscribe();
+    // The ThreadPool service's ngOnDestroy will be called automatically by Angular's DI system,
+    // which will terminate the pool gracefully.
   }
 }
 

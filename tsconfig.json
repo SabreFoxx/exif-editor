@@ -16,10 +16,7 @@
     "module": "preserve",
     "paths": {
       "@app/*": ["./src/app/*"],
-      "@src/*": ["./src/*"],
-      "threads": ["./node_modules/threads/dist/index.d.ts"],
-      "threads/worker": ["./node_modules/threads/dist/worker/index.d.ts"],
-      "threads/observable": ["./node_modules/threads/dist/observable.d.ts"]
+      "@src/*": ["./src/*"]
     }
   },
   "angularCompilerOptions": {
