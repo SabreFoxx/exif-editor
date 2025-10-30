@@ -10,7 +10,7 @@ export class AttachedApp {
   constructor(@Inject(DOCUMENT) private document: Document) {
     const window = document?.defaultView;
     if (window?.attachedWasmApp) {
-      this.attachedApp$.next(window.attachedWasmApp)
+      this.attachedApp$.next(window.attachedWasmApp);
     } else if (window) {
       // listen in case it's coming late
       fromEvent(window, 'AttachedWasmAppReady').pipe(

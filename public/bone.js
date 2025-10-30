@@ -52,18 +52,20 @@ async function loadWasm() {
   }
 }
 
-async function startApp() {
+function startApp() {
   if (hasRequiredFeatures()) {
-    const wasmModule = await loadWasm();
-    // by default, when we call init() with no arguments, it will fetch and compile our module for us
-    // but instead, we want to compile it ourselves so we can hold it
-    // WebAssembly.Module is the only transferable object (i.e movable between threads without copying)
-    // that is also immutable (read-only) from source object (i.e neither copied nor moved)
-    // so we can postMessage() it between threads with neither a copy nor a move occuring
-    await init(wasmModule);
-    const apps = { wasmModule, WasmApp, Digigraph };
-    window.attachedWasmApp = apps;
-    window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
+    (async () => {
+      const wasmModule = await loadWasm();
+      // by default, when we call init() with no arguments, it will fetch and compile our module for us
+      // but instead, we want to compile it ourselves so we can hold it
+      // WebAssembly.Module is the only transferable object (i.e movable between threads without copying)
+      // that is also immutable (read-only) from source object (i.e neither copied nor moved)
+      // so we can postMessage() it between threads with neither a copy nor a move occuring
+      await init(wasmModule);
+      const apps = { wasmModule, WasmApp, Digigraph };
+      window.attachedWasmApp = apps;
+      window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
+    })();
   } else {
     console.error('Your browser does not support all required features. The application cannot start.');
     // @TODO redirect to backwards compatible web app
