@@ -149,22 +149,23 @@ impl WasmApp {
     }
 
     #[wasm_bindgen]
-    pub fn draw(&mut self, buffer: js_sys::ArrayBuffer) -> Result<(), JsValue> {
-        let bytes: Vec<u8> = js_sys::Uint8Array::new(&buffer).to_vec();
-
+    pub fn draw(&mut self, buffer: &[u8]) -> Result<(), JsValue> {
         let full_output: SerializableFullOutput =
-            postcard::from_bytes(&bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
-
+            postcard::from_bytes(buffer).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let serialized_clipped_primitives: Vec<SerializableClippedPrimitive> =
             postcard::from_bytes(&full_output.serialized_tesselated_clipped_primitives)
                 .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let mut clipped_primitives: Vec<ClippedPrimitive> = Vec::new();
-        for prim in serialized_clipped_primitives {
-            clipped_primitives.push(ClippedPrimitive {
-                clip_rect: prim.clip_rect,
-                primitive: epaint::Primitive::Mesh(prim.primitive),
-            });
-        }
+
+        let clipped_primitives: Vec<ClippedPrimitive> = serialized_clipped_primitives
+            .into_iter() // takes ownership of the original Vec
+            .map(|prim| {
+                // transforms each element
+                ClippedPrimitive {
+                    clip_rect: prim.clip_rect,
+                    primitive: epaint::Primitive::Mesh(prim.primitive),
+                }
+            })
+            .collect(); // collects into a new Vec with the perfect capacity
 
         let gl: &Arc<Context> = self.gl_painter.gl();
         unsafe {

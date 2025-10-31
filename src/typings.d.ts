@@ -9,8 +9,7 @@ declare class WasmApp {
   free(): void;
   [Symbol.dispose](): void;
   constructor(canvas_id: string);
-  draw(buffer: ArrayBuffer): void;
-  update(): void;
+  draw(buffer: Uint8Array): void;
 }
 
 interface Window {

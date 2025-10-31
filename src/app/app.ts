@@ -27,13 +27,13 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   private classicWorker!: Worker;
   private wasmAppForClassicWorker!: WasmApp;
   private classicWorkerCanvas!: HTMLCanvasElement;
-  private classicWorkerLatestDrawData: Uint8Array | null = null;
+  private classicWorkerLatestDrawData!: Uint8Array;
   ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
 
   ////////////// FOR THREADPOOL WORKER ////////////////////////////////////////////
   private wasmAppForThreadpoolWorker!: WasmApp;
   private threadpoolWorkerCanvas!: HTMLCanvasElement;
-  private threadpoolWorkerLatestDrawData: Uint8Array | null = null;
+  private threadpoolWorkerLatestDrawData!: Uint8Array;
   ////////////// FOR CLASSIC WORKER ///////////////////////////////////////////////
 
   constructor(
@@ -54,7 +54,10 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       .pipe(
         filter(apps => apps != null),
         take(1),
-        tap(apps => this.classicWorker.postMessage({ command: 'receive_compiled_wasm', content: apps.wasmModule }))
+        tap(apps => this.classicWorker.postMessage({
+          command: 'receive_compiled_wasm',
+          content: apps.wasmModule
+        }))
       ).subscribe();
     this.classicWorker.onmessage = ({ data }) => {
       const { command, content } = data;
@@ -110,7 +113,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
         command: 'compute',
         content: { canvasWidth, canvasHeight, dt, pixelsPerPoint: this.pixelsPerPoint }
       });
-      this.wasmAppForClassicWorker.draw(this.classicWorkerLatestDrawData?.buffer as ArrayBuffer);
+      this.wasmAppForClassicWorker.draw(this.classicWorkerLatestDrawData);
       if (this.isAnimating) requestAnimationFrame(renderLoop);
     };
     if (this.isAnimating) requestAnimationFrame(renderLoop);
@@ -132,7 +135,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       const workerApi = this.pool.getNextWorker();
       workerApi.compute(canvasWidth, canvasHeight, dt, this.pixelsPerPoint)
         .then(data => this.threadpoolWorkerLatestDrawData = data)
-      this.wasmAppForThreadpoolWorker.draw(this.threadpoolWorkerLatestDrawData?.buffer as ArrayBuffer);
+      this.wasmAppForThreadpoolWorker.draw(this.threadpoolWorkerLatestDrawData);
       if (this.isAnimating) requestAnimationFrame(renderLoop);
     };
     if (this.isAnimating) requestAnimationFrame(renderLoop);
