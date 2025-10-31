@@ -7,11 +7,56 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script type="text/javascript">
+    var hasRequiredFeatures = (function () {
+      // use var for compatibility with old browsers
+      var cachedResult = null;
+      return function () {
+        if (cachedResult !== null) {
+          return cachedResult;
+        }
+        var hasWorker = (typeof window.Worker === 'function');
+        var hasWasm = (typeof WebAssembly === 'object'
+          && WebAssembly !== null
+          && typeof WebAssembly.instantiate === 'function');
+        var hasProxySupport = ('Proxy' in window);
+        var hasWebGL2 = false;
+        try {
+          // add extra checks for document and createElement for very old environments
+          if (document && typeof document.createElement === 'function') {
+            var canvas = document.createElement('canvas');
+            if (canvas && typeof canvas.getContext === 'function') {
+              hasWebGL2 = !!(canvas.getContext('webgl2'));
+            }
+          }
+        } catch (e) { hasWebGL2 = false; }
+        cachedResult = hasWorker && hasWasm && hasProxySupport && hasWebGL2;
+        return cachedResult;
+      };
+    })();
+    (function () {
+      // immediately execute the feature check.
+      // if required features are missing, this will set a 'version=lite' cookie
+      // that expires in 2 days and then reloads the page.
+      if (typeof hasRequiredFeatures === 'function' && hasRequiredFeatures() === false) {
+        var TWO_DAYS = 2;
+        var d = new Date();
+        d.setTime(d.getTime() + (TWO_DAYS * 24 * 60 * 60 * 1000));
+        var expires = "expires=" + d.toUTCString();
+        // set the cookie to be root-level (path=/) so it's sent on all requests
+        document.cookie = "version=lite; " + expires + "; path=/";
+        // reload the page. this will re-request the page from the server,
+        // sending the newly set cookie with the request, which can be used by cloudfront
+        window.location.reload();
+      }
+    })();
+  </script>
   <script src="/bone.js" type="module" defer></script>
   <style>
     body {
       background-color: black;
     }
+
   </style>
 </head>
 

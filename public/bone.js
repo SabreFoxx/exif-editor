@@ -6,30 +6,6 @@ const wasmPath = '/pkg/egui_webgl_bg.wasm';
 /// we kept this file outside of Angular because our wasm runtime has to be loaded quickly,
 /// even before Angular starts up. we cannot afford it to be loaded at a later step
 
-/**
- * A cached, performant check for required web features.
- * This function performs the check only once and caches the result for all subsequent calls.
- * * @returns {boolean} True if Web Worker, WebGL2, and WebAssembly are all supported, false otherwise.
- */
-const hasRequiredFeatures = (() => {
-  let cachedResult = null;
-
-  return () => {
-    if (cachedResult !== null) return cachedResult;
-    const hasWorker = (typeof window.Worker === 'function');
-    const hasWasm = (typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function');
-    const hasProxySupport = ('Proxy' in window); // for comlink
-    let hasWebGL2 = false;
-    try {
-      hasWebGL2 = !!(document.createElement('canvas').getContext('webgl2'));
-    } catch (e) {
-      hasWebGL2 = false;
-    }
-    cachedResult = hasWorker && hasWasm && hasProxySupport && hasWebGL2;
-    return cachedResult;
-  };
-})();
-
 async function loadWasm() {
   const loadWithFallback = async () => {
     try {
@@ -53,7 +29,7 @@ async function loadWasm() {
 }
 
 function startApp() {
-  if (hasRequiredFeatures()) {
+  if (hasRequiredFeatures())
     (async () => {
       const wasmModule = await loadWasm();
       // by default, when we call init() with no arguments, it will fetch and compile our module for us
@@ -66,10 +42,6 @@ function startApp() {
       window.attachedWasmApp = apps;
       window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
     })();
-  } else {
-    console.error('Your browser does not support all required features. The application cannot start.');
-    // @TODO redirect to backwards compatible web app
-  }
 }
 
 startApp();
