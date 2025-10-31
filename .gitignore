@@ -6,7 +6,7 @@
 /out-tsc
 /bazel-out
 /target
-/wasm/target
+/deep/target
 /public/pkg
 
 # Node
