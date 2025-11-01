@@ -1,3 +1,7 @@
+// !! IMPORTANT !!
+// do NOT add any top-level 'import' or 'export'
+// to this file, or it will stop being a global declaration file.
+
 declare class Digigraph {
   free(): void;
   [Symbol.dispose](): void;
@@ -10,6 +14,10 @@ declare class WasmApp {
   [Symbol.dispose](): void;
   constructor(canvas_id: string);
   draw(buffer: Uint8Array): void;
+}
+
+declare global {
+  const App: typeof import('../public/pkg/exif_editor');
 }
 
 interface Window {

@@ -1,5 +1,5 @@
-import init, { WasmApp, Digigraph } from './pkg/egui_webgl.js';
-const wasmPath = '/pkg/egui_webgl_bg.wasm';
+import init, { WasmApp, Digigraph } from './pkg/exif_editor.js';
+const wasmPath = '/pkg/exif_editor_bg.wasm';
 
 /// @TODO INLINE THE ABOVE IMPORTS IN PROD BUILD
 

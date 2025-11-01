@@ -1,10 +1,9 @@
-use egui::{ClippedPrimitive, Color32, epaint};
+mod compute;
+
+use crate::compute::tesellate::tessellate_path;
+use egui::{ClippedPrimitive, epaint};
 use egui_glow::{glow::COLOR_BUFFER_BIT, glow::Context, glow::HasContext};
-use epaint::Vertex;
 use kurbo::BezPath;
-use kurbo::{PathEl, Point};
-use lyon::path::Path;
-use lyon::tessellation::{self, BuffersBuilder, FillOptions, FillTessellator};
 use std::sync::Arc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -189,64 +188,6 @@ impl WasmApp {
 
         Ok(())
     }
-}
-
-#[inline(always)]
-fn kurbo_pt_to_lyon_pt(p: Point) -> lyon::geom::Point<f32> {
-    // lyon::geom::Point is f32 by default.
-    lyon::geom::point(p.x as f32, p.y as f32)
-}
-
-fn kurbo_to_lyon(kurbo_path: &kurbo::BezPath) -> lyon::path::Path {
-    let mut path_builder = Path::builder();
-
-    for el in kurbo_path.elements() {
-        match *el {
-            PathEl::MoveTo(p0) => {
-                path_builder.begin(kurbo_pt_to_lyon_pt(p0));
-            }
-            PathEl::LineTo(p1) => {
-                path_builder.line_to(kurbo_pt_to_lyon_pt(p1));
-            }
-            PathEl::QuadTo(p1, p2) => {
-                path_builder.quadratic_bezier_to(kurbo_pt_to_lyon_pt(p1), kurbo_pt_to_lyon_pt(p2));
-            }
-            PathEl::CurveTo(p1, p2, p3) => {
-                path_builder.cubic_bezier_to(
-                    kurbo_pt_to_lyon_pt(p1),
-                    kurbo_pt_to_lyon_pt(p2),
-                    kurbo_pt_to_lyon_pt(p3),
-                );
-            }
-            PathEl::ClosePath => {
-                path_builder.close();
-            }
-        }
-    }
-
-    path_builder.build()
-}
-
-fn tessellate_path(kurbo_path: &kurbo::BezPath) -> tessellation::VertexBuffers<Vertex, u32> {
-    let path = kurbo_to_lyon(kurbo_path);
-    let mut geometry: tessellation::VertexBuffers<Vertex, u32> = tessellation::VertexBuffers::new();
-    let mut tessellator = FillTessellator::new();
-
-    tessellator
-        .tessellate_path(
-            &path,
-            &FillOptions::default(),
-            &mut BuffersBuilder::new(&mut geometry, |vertex: lyon::tessellation::FillVertex| {
-                Vertex {
-                    pos: egui::Pos2::new(vertex.position().x, vertex.position().y),
-                    uv: egui::Pos2::ZERO,
-                    color: Color32::from_rgb(255, 100, 50), // A nice blue color.
-                }
-            }),
-        )
-        .unwrap();
-
-    geometry
 }
 
 fn parse_svg_path(svg_data: &str) -> Result<BezPath, kurbo::SvgParseError> {

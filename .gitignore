@@ -7,7 +7,7 @@
 /bazel-out
 /target
 /deep/target
-/public/pkg
+/public/pkg/*
 
 # Node
 /node_modules

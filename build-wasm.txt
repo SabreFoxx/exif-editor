@@ -1,0 +1,2 @@
+$ wasm-pack build ./deep --release --target web --out-dir ../public/pkg
+$ wasm-pack build ./deep --dev --target web --out-dir ../public/pkg

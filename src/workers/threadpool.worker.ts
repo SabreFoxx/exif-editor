@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // @ts-ignore
-import init, { Digigraph } from '/pkg/egui_webgl.js';
+import init, { Digigraph } from '/pkg/exif_editor.js';
 import * as Comlink from 'comlink';
 
 let digigraph: Digigraph;

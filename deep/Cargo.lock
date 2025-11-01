@@ -157,22 +157,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egui_webgl"
-version = "0.1.0"
-dependencies = [
- "console_error_panic_hook",
- "egui",
- "egui_glow",
- "js-sys",
- "kurbo",
- "lyon",
- "postcard",
- "serde",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "emath"
 version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -230,6 +214,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ad9cdb4b747e485a12abb0e6566612956c7a1bafa3bdb8d682c5b6d403589e48"
 dependencies = [
  "num-traits",
+]
+
+[[package]]
+name = "exif-editor"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "egui",
+ "egui_glow",
+ "js-sys",
+ "kurbo",
+ "lyon",
+ "postcard",
+ "serde",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

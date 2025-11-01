@@ -1,13 +1,16 @@
 [package]
-name = "egui_webgl"
+name = "exif-editor"
 version = "0.1.0"
 edition = "2024"
 authors = ["Gerald Nnebe"]
-description = "An example of a custom WebGL2 renderer integrated with egui for WASM."
+description = "An offline browser image exif editor"
 license = "MIT"
+repository=""
 
 [lib]
 crate-type = ["cdylib"]
+# for testing as rlib increased my final wasm output
+# crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 egui = { version = "0.33.0", default-features = false, features = ["serde"] }
