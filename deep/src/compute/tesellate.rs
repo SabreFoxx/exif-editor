@@ -25,7 +25,6 @@ pub fn tessellate_path(kurbo_path: &kurbo::BezPath) -> lyon::VertexBuffers<Verte
 
 #[inline(always)]
 fn kurbo_pt_to_lyon_pt(p: kurbo::Point) -> lyon::geom::Point<f32> {
-    // lyon::geom::Point is f32 by default.
     lyon::geom::point(p.x as f32, p.y as f32)
 }
 

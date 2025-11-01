@@ -8,8 +8,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <script type="text/javascript">
-    var hasRequiredFeatures = (function () {
-      // use var for compatibility with old browsers
+    // script is blocking on purpose
+    // using var for compatibility with old browsers, as this first script must be portable
+    function ___setCookie(name, value, days) {
+      var expires = ''; // Unchanged (function scope)
+      if (days) {
+        var d = new Date(); // Unchanged (function scope)
+        d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+        expires = '; expires=' + d.toUTCString();
+      }
+      document.cookie = name + '=' + (value || '') + expires + '; path=/';
+    }
+
+    function ___getCookie(name) {
+      var cookieName = name + '='; // Unchanged (function scope)
+      var cookieArray = document.cookie.split(';'); // Unchanged (function scope)
+      for (var i = 0; i < cookieArray.length; i++) { // Unchanged (function scope)
+        var c = cookieArray[i]; // Unchanged (function scope)
+        while (c.charAt(0) === ' ') {
+          c = c.substring(1);
+        }
+        if (c.indexOf(cookieName) === 0) {
+          return c.substring(cookieName.length, c.length);
+        }
+      }
+      return null;
+    }
+
+    var ___hasRequiredFeatures = (function () {
       var cachedResult = null;
       return function () {
         if (cachedResult !== null) {
@@ -34,24 +60,64 @@
         return cachedResult;
       };
     })();
+
+    // immediately execute the feature check.
+    // if required features are missing, this will set a 'browserCompatibility=lite' cookie
+    // that expires in a day and then reloads the page, so the cdn will use the cookie
+    // to fetch the compatible content
     (function () {
-      // immediately execute the feature check.
-      // if required features are missing, this will set a 'version=lite' cookie
-      // that expires in 2 days and then reloads the page.
-      if (typeof hasRequiredFeatures === 'function' && hasRequiredFeatures() === false) {
-        var TWO_DAYS = 2;
-        var d = new Date();
-        d.setTime(d.getTime() + (TWO_DAYS * 24 * 60 * 60 * 1000));
-        var expires = "expires=" + d.toUTCString();
-        // set the cookie to be root-level (path=/) so it's sent on all requests
-        document.cookie = "version=lite; " + expires + "; path=/";
-        // reload the page. this will re-request the page from the server,
-        // sending the newly set cookie with the request, which can be used by cloudfront
-        window.location.reload();
+      var browserCompatibility = ___getCookie('browserCompatibility');
+      if (browserCompatibility !== 'full') {
+        if (typeof ___hasRequiredFeatures === 'function' && ___hasRequiredFeatures() === false) {
+          ___setCookie('browserCompatibility', 'lite', 1);
+          window.location.reload();
+        } else {
+          ___setCookie('browserCompatibility', 'full', 365);
+        }
       }
     })();
   </script>
-  <script src="/bone.js" type="module" defer></script>
+  <script type="module">
+    // if the previous script succeeds, we can proceed to loading our wasm asynchronously
+    import init, { WasmApp, Digigraph } from '/pkg/exif_editor.js';
+    const wasmPath = '/pkg/exif_editor_bg.wasm';
+    /// we kept this script outside of Angular and inlined here because our wasm runtime
+    /// has to begin loading quickly, even before Angular starts up
+    /// we cannot afford it to be loaded at a later step
+    async function loadWasm() {
+      const loadWithFallback = async () => {
+        try {
+          const response = await fetch(wasmPath);
+          const buffer = await response.arrayBuffer();
+          return await WebAssembly.compile(buffer);
+        } catch (err) {
+          throw err;
+        }
+      }
+      if (window.WebAssembly.compileStreaming) {
+        try {
+          return await WebAssembly.compileStreaming(fetch(wasmPath));
+        } catch (err) {
+          return loadWithFallback();
+        }
+      } else {
+        return loadWithFallback();
+      }
+    }
+    if (___hasRequiredFeatures())
+      (async () => {
+        const wasmModule = await loadWasm();
+        // by default, when we call init() with no arguments, it will fetch and compile our module for us
+        // but instead, we want to compile it ourselves so we can hold it
+        // WebAssembly.Module is the only transferable object (i.e movable between threads without copying)
+        // that is also immutable (read-only) from source object (i.e neither copied nor moved)
+        // so we can postMessage() it between threads with neither a copy nor a move occuring
+        await init(wasmModule);
+        const apps = { wasmModule, WasmApp, Digigraph };
+        window.attachedWasmApp = apps;
+        window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
+      })();
+  </script>
   <style>
     body {
       background-color: black;
