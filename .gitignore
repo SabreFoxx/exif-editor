@@ -6,8 +6,8 @@
 /out-tsc
 /bazel-out
 /target
-/wasm/target
-/public/pkg
+/deep/target
+/public/pkg/*
 
 # Node
 /node_modules

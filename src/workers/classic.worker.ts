@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // @ts-ignore
-import init, { Digigraph } from '/pkg/egui_webgl.js';
+import init, { Digigraph } from '/pkg/exif_editor.js';
 let digigraph: Digigraph;
 
 (() => console.log('aaaaaaaaaaaaaaa'))();

@@ -7,11 +7,123 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <script src="/wasm.js" type="module" defer></script>
+  <link rel="preload" href="/pkg/exif_editor_bg.wasm" as="fetch">
+  <link rel="preload" href="/pkg/exif_editor.js" as="fetch">
+  <script type="text/javascript">
+    // script is blocking on purpose
+    // using var for compatibility with old browsers, as this first script must be portable
+    function ___setCookie(name, value, days) {
+      var expires = '';
+      if (days) {
+        var d = new Date();
+        d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+        expires = '; expires=' + d.toUTCString();
+      }
+      document.cookie = name + '=' + (value || '') + expires + '; path=/';
+    }
+
+    function ___getCookie(name) {
+      var cookieName = name + '=';
+      var cookieArray = document.cookie.split(';');
+      for (var i = 0; i < cookieArray.length; i++) {
+        var c = cookieArray[i];
+        while (c.charAt(0) === ' ') {
+          c = c.substring(1);
+        }
+        if (c.indexOf(cookieName) === 0) {
+          return c.substring(cookieName.length, c.length);
+        }
+      }
+      return null;
+    }
+
+    var ___hasRequiredFeatures = (function () {
+      var cachedResult = null;
+      return function () {
+        if (cachedResult !== null) {
+          return cachedResult;
+        }
+        var hasWorker = (typeof window.Worker === 'function');
+        var hasWasm = (typeof WebAssembly === 'object'
+          && WebAssembly !== null
+          && typeof WebAssembly.instantiate === 'function');
+        var hasProxySupport = ('Proxy' in window);
+        var hasWebGL2 = false;
+        try {
+          // add extra checks for document and createElement for very old environments
+          if (document && typeof document.createElement === 'function') {
+            var canvas = document.createElement('canvas');
+            if (canvas && typeof canvas.getContext === 'function') {
+              hasWebGL2 = !!(canvas.getContext('webgl2'));
+            }
+          }
+        } catch (e) { hasWebGL2 = false; }
+        cachedResult = hasWorker && hasWasm && hasProxySupport && hasWebGL2;
+        return cachedResult;
+      };
+    })();
+
+    // immediately execute the feature check.
+    // if required features are missing, this will set a 'browserCompatibility=lite' cookie
+    // that expires in a day and then reloads the page, so the cdn will use the cookie
+    // to fetch the compatible content
+    (function () {
+      if (___getCookie('browserCompatibility') !== 'full') {
+        if (typeof ___hasRequiredFeatures === 'function' && ___hasRequiredFeatures() === false) {
+          ___setCookie('browserCompatibility', 'lite', 1);
+          window.location.reload();
+        } else {
+          ___setCookie('browserCompatibility', 'full', 365);
+        }
+      }
+    })();
+  </script>
+  <script type="module">
+    // if the previous script succeeds, we can proceed to loading our wasm asynchronously
+    import init, { WasmApp, Digigraph } from '/pkg/exif_editor.js';
+    const wasmPath = '/pkg/exif_editor_bg.wasm';
+    /// we kept this script outside of Angular and inlined here because our wasm runtime
+    /// has to begin loading quickly, even before Angular starts up
+    /// we cannot afford it to be loaded at a later step
+    async function loadWasm() {
+      const loadWithFallback = async () => {
+        try {
+          const response = await fetch(wasmPath);
+          const buffer = await response.arrayBuffer();
+          return await WebAssembly.compile(buffer);
+        } catch (err) {
+          throw err;
+        }
+      }
+      if (window.WebAssembly.compileStreaming) {
+        try {
+          return await WebAssembly.compileStreaming(fetch(wasmPath));
+        } catch (err) {
+          return loadWithFallback();
+        }
+      } else {
+        return loadWithFallback();
+      }
+    }
+    if (___hasRequiredFeatures())
+      (async () => {
+        const wasmModule = await loadWasm();
+        // by default, when we call init() with no arguments, it will fetch and compile our module for us
+        // but instead, we want to compile it ourselves so we can hold it
+        // WebAssembly.Module is the only transferable object (i.e movable between threads without copying)
+        // that is also immutable (read-only) from source object (i.e neither copied nor moved)
+        // so we can postMessage() it between threads with neither a copy nor a move occuring
+        await init(wasmModule);
+        const apps = { wasmModule, WasmApp, Digigraph };
+        window.attachedWasmApp = apps;
+        window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
+      })();
+  </script>
   <style>
     body {
-      background-color: black;
+      background-color: #474747;
     }
+
   </style>
 </head>
 
