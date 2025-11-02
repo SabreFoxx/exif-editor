@@ -58,6 +58,10 @@ export class ThreadPool implements OnDestroy {
     return api;
   }
 
+  /**
+   * Gracefully terminates the worker pool upon service destruction.
+   * This is a critical cleanup step in an Angular application.
+   */
   async ngOnDestroy(): Promise<void> {
     this.workers.forEach(w => w.terminate());
   }
