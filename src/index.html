@@ -7,13 +7,15 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="preload" href="/pkg/exif_editor_bg.wasm" as="fetch">
+  <link rel="preload" href="/pkg/exif_editor.js" as="fetch">
   <script type="text/javascript">
     // script is blocking on purpose
     // using var for compatibility with old browsers, as this first script must be portable
     function ___setCookie(name, value, days) {
-      var expires = ''; // Unchanged (function scope)
+      var expires = '';
       if (days) {
-        var d = new Date(); // Unchanged (function scope)
+        var d = new Date();
         d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
         expires = '; expires=' + d.toUTCString();
       }
@@ -21,10 +23,10 @@
     }
 
     function ___getCookie(name) {
-      var cookieName = name + '='; // Unchanged (function scope)
-      var cookieArray = document.cookie.split(';'); // Unchanged (function scope)
-      for (var i = 0; i < cookieArray.length; i++) { // Unchanged (function scope)
-        var c = cookieArray[i]; // Unchanged (function scope)
+      var cookieName = name + '=';
+      var cookieArray = document.cookie.split(';');
+      for (var i = 0; i < cookieArray.length; i++) {
+        var c = cookieArray[i];
         while (c.charAt(0) === ' ') {
           c = c.substring(1);
         }
@@ -66,8 +68,7 @@
     // that expires in a day and then reloads the page, so the cdn will use the cookie
     // to fetch the compatible content
     (function () {
-      var browserCompatibility = ___getCookie('browserCompatibility');
-      if (browserCompatibility !== 'full') {
+      if (___getCookie('browserCompatibility') !== 'full') {
         if (typeof ___hasRequiredFeatures === 'function' && ___hasRequiredFeatures() === false) {
           ___setCookie('browserCompatibility', 'lite', 1);
           window.location.reload();
@@ -120,7 +121,7 @@
   </script>
   <style>
     body {
-      background-color: black;
+      background-color: #474747;
     }
 
   </style>
