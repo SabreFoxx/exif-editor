@@ -3,8 +3,6 @@
 import init, { Digigraph } from '/pkg/exif_editor.js';
 let digigraph: Digigraph;
 
-(() => console.log('aaaaaaaaaaaaaaa'))();
-
 addEventListener('message', async ({ data }) => {
   const { command, content } = data;
   switch (command) {

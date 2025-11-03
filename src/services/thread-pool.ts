@@ -8,10 +8,11 @@ import * as Comlink from 'comlink';
   providedIn: 'root'
 })
 export class ThreadPool implements OnDestroy {
-  private workers: Array<Worker> = [];
-  private nextWorkerIndex = 0; // used for round-robin load balancing
-  private threadpoolReady = new BehaviorSubject<boolean>(false);
-  public workerApis: Comlink.Remote<DigigraphWorkerBlueprint>[] = [];
+  #workers: Array<Worker> = [];
+  #nextWorkerIndex = 0; // used for round-robin load balancing
+  #threadpoolReady = new BehaviorSubject<boolean>(false);
+  #workersInterface: Comlink.Remote<DigigraphWorkerBlueprint>[] = [];
+  #idleWorkersInterface: Comlink.Remote<DigigraphWorkerBlueprint>[] = [];
 
   constructor(private attachedApp: AttachedApp) {
     let availableCpu;
@@ -33,8 +34,13 @@ export class ThreadPool implements OnDestroy {
               const workerApi = await Comlink.wrap<DigigraphWorkerBlueprint>(worker);
               // WebAssembly.Module is unique in that we can neither copy nor move it, but share readonly
               await workerApi.receiveCompiledWasm(apps.wasmModule);
-              this.workers.push(worker);
-              this.workerApis.push(workerApi);
+              this.#workers.push(worker);
+              this.#workersInterface.push(workerApi);
+              this.#idleWorkersInterface.push(workerApi);
+              worker.onmessage = ({ data }) => {
+                const { isWorkerIdle } = data;
+                if (isWorkerIdle) this.#idleWorkersInterface.push(workerApi);
+              }
             } catch (error) {
               console.error('ThreadPool Angular service: FAILED to create workers', error);
             }
@@ -43,26 +49,27 @@ export class ThreadPool implements OnDestroy {
           return workerCreationPromise;
         }),
         tap(hasFinishedCreatingWorkers => Promise.all(hasFinishedCreatingWorkers)
-          .then(() => this.threadpoolReady.next(true)))
+          .then(() => this.#threadpoolReady.next(true)))
       ).subscribe();
   }
 
   get isThreadpoolReady$(): BehaviorSubject<boolean> {
-    return this.threadpoolReady;
+    return this.#threadpoolReady;
   }
 
   public getNextWorker(): Comlink.Remote<DigigraphWorkerBlueprint> {
-    if (!this.threadpoolReady.getValue()) throw new Error("Threadpool not ready! check isThreadpoolReady first");
-    const api = this.workerApis[this.nextWorkerIndex];
-    this.nextWorkerIndex = (this.nextWorkerIndex + 1) % this.workers.length;
+    if (!this.#threadpoolReady.getValue()) throw new Error("Threadpool not ready! check isThreadpoolReady first");
+    let api = this.#idleWorkersInterface.pop();
+    if (api) {
+      this.#nextWorkerIndex = (this.#workersInterface.indexOf(api) + 1) % this.#workers.length;
+    } else {
+      api = this.#workersInterface[this.#nextWorkerIndex];
+      this.#nextWorkerIndex = (this.#nextWorkerIndex + 1) % this.#workers.length;
+    }
     return api;
   }
 
-  /**
-   * Gracefully terminates the worker pool upon service destruction.
-   * This is a critical cleanup step in an Angular application.
-   */
   async ngOnDestroy(): Promise<void> {
-    this.workers.forEach(w => w.terminate());
+    this.#workers.forEach(w => w.terminate());
   }
 }
