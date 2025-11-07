@@ -44,6 +44,7 @@
           return cachedResult;
         }
         var hasWorker = (typeof window.Worker === 'function');
+        var hasSrvWorker = ('serviceWorker' in navigator);
         var hasWasm = (typeof WebAssembly === 'object'
           && WebAssembly !== null
           && typeof WebAssembly.instantiate === 'function');
@@ -58,22 +59,22 @@
             }
           }
         } catch (e) { hasWebGL2 = false; }
-        cachedResult = hasWorker && hasWasm && hasProxySupport && hasWebGL2;
+        cachedResult = hasWorker && hasSrvWorker && hasWasm && hasProxySupport && hasWebGL2;
         return cachedResult;
       };
     })();
 
-    // immediately execute the feature check.
+    // immediately execute the feature check
     // if required features are missing, this will set a 'browserCompatibility=lite' cookie
-    // that expires in a day and then reloads the page, so the cdn will use the cookie
-    // to fetch the compatible content
+    // that expires less than a day, and then reloads the page, so the cdn will use the cookie
+    // to deliver compatible content
     (function () {
       if (___getCookie('browserCompatibility') !== 'full') {
-        if (typeof ___hasRequiredFeatures === 'function' && ___hasRequiredFeatures() === false) {
-          ___setCookie('browserCompatibility', 'lite', 1);
-          window.location.reload();
-        } else {
+        if (___hasRequiredFeatures() === true) {
           ___setCookie('browserCompatibility', 'full', 365);
+        } else {
+          ___setCookie('browserCompatibility', 'lite', 1 / 24);
+          window.location.reload();
         }
       }
     })();
@@ -114,7 +115,7 @@
         // that is also immutable (read-only) from source object (i.e neither copied nor moved)
         // so we can postMessage() it between threads with neither a copy nor a move occuring
         await init(wasmModule);
-        const apps = { wasmModule, WasmApp, Digigraph };
+        const apps = { wasmModule };
         window.attachedWasmApp = apps;
         window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
       })();
@@ -129,6 +130,7 @@
 
 <body>
   <app-root></app-root>
+  <noscript>Enable JavaScript</noscript>
 </body>
 
 </html>

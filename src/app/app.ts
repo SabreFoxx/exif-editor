@@ -11,6 +11,7 @@ import {
   OnInit,
   signal
 } from '@angular/core';
+import { WasmApp } from '/pkg/exif_editor.js';
 
 @Component({
   selector: 'app-root',
@@ -71,7 +72,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
               filter(apps => apps != null),
               take(1),
               tap(apps => {
-                this.#wasmAppForClassicWorker = new apps.WasmApp('classic_worker_canvas');
+                this.#wasmAppForClassicWorker = new WasmApp('classic_worker_canvas');
                 this.#classicWorkerCanvas = this.document.getElementById('classic_worker_canvas') as any;
                 this.#classicWorkerLatestDrawData = content;
                 this.renderWithClassicWorker();
@@ -89,7 +90,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
         take(1),
         tap(async apps => {
           const workerApi = this.pool.getNextWorker();
-          this.#wasmAppForThreadpoolWorker = new apps.WasmApp('threadpool_worker_canvas');
+          this.#wasmAppForThreadpoolWorker = new WasmApp('threadpool_worker_canvas');
           this.#threadpoolWorkerCanvas = this.document.getElementById('threadpool_worker_canvas') as any;
           this.#threadpoolWorkerLatestDrawData = await workerApi.first();
           this.renderWithThreadpoolWorker();

@@ -16,7 +16,8 @@
     "module": "preserve",
     "paths": {
       "@app/*": ["./src/app/*"],
-      "@src/*": ["./src/*"]
+      "@src/*": ["./src/*"],
+      "/pkg/*": ["./public/pkg/*"]
     }
   },
   "angularCompilerOptions": {

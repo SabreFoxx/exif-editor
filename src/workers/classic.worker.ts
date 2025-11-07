@@ -1,9 +1,8 @@
 /// <reference lib="webworker" />
-// @ts-ignore
 import init, { Digigraph } from '/pkg/exif_editor.js';
 let digigraph: Digigraph;
 
-addEventListener('message', async ({ data }) => {
+self.addEventListener('message', async ({ data }) => {
   const { command, content } = data;
   switch (command) {
     case 'compute':

@@ -71,5 +71,7 @@ export class ThreadPool implements OnDestroy {
 
   async ngOnDestroy(): Promise<void> {
     this.#workers.forEach(w => w.terminate());
+    this.#idleWorkersInterface = [];
+    this.#workersInterface = [];
   }
 }
