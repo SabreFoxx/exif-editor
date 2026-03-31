@@ -6,9 +6,15 @@
   <title>ExifEditor</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html {
+      background-color: #474747;
+    }
+
+  </style>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="preload" href="/pkg/exif_editor_bg.wasm" as="fetch">
-  <link rel="preload" href="/pkg/exif_editor.js" as="fetch">
+  <link rel="modulepreload" href="/pkg/exif_editor.js">
   <script type="text/javascript">
     // script is blocking on purpose
     // using var for compatibility with old browsers, as this first script must be portable
@@ -120,17 +126,11 @@
         window.dispatchEvent(new CustomEvent('AttachedWasmAppReady', { detail: apps }));
       })();
   </script>
-  <style>
-    body {
-      background-color: #474747;
-    }
-
-  </style>
 </head>
 
 <body>
   <app-root></app-root>
-  <noscript>Enable JavaScript</noscript>
+  <noscript>Please enable JavaScript to continue using this application.</noscript>
 </body>
 
 </html>

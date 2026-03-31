@@ -73,7 +73,7 @@ impl Digigraph {
         let full_output = self.egui_ctx.run(raw_input, |ctx| {
             let geometry = tessellate_path(&kurbo_path);
 
-            let mut mesh = egui::Mesh::default();
+            let mut mesh = epaint::Mesh::default();
             mesh.vertices = geometry.vertices;
             mesh.indices = geometry.indices;
 
